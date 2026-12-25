@@ -1,0 +1,1876 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>متتبع أبواب الخير - نظام الثمار المتعددة</title>
+  <meta name="description" content="متتبع الأعمال اليومية ونظام الثمار المتعددة (Combo) مع عداد يومي وسجل ومزامنة سحابية — يعمل بدون إنترنت." />
+  <meta name="theme-color" content="#0f766e" />
+
+  <!-- PWA Manifest & Icons -->
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+
+  <!-- iPhone & iPad (Safari Standalone PWA) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="أبواب الخير" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+
+  <!-- Fonts (cached automatically by Service Worker after first visit) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #0f766e;
+      --primary-light: #ccfbf1;
+      --primary-dark: #115e59;
+      --gold: #d97706;
+      --gold-light: #fef3c7;
+      --danger: #be123c;
+      --danger-light: #ffe4e6;
+      --border: #e2e8f0;
+      --shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Tajawal', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100dvh;
+      padding-bottom: calc(60px + env(safe-area-inset-bottom));
+    }
+
+    button, .action-item, .door-card, .history-day, .heat-cell {
+      touch-action: manipulation;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 16px calc(16px + env(safe-area-inset-right)) 16px calc(16px + env(safe-area-inset-left));
+    }
+
+    /* Header */
+    header {
+      background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+      color: white;
+      padding: calc(22px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 46px calc(16px + env(safe-area-inset-left));
+      border-radius: 0 0 28px 28px;
+      box-shadow: 0 8px 24px rgba(15, 118, 110, 0.25);
+      margin-bottom: 20px;
+    }
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    header h1 { font-size: 1.55rem; font-weight: 800; }
+    header p { opacity: 0.92; font-size: 0.92rem; margin-top: 2px; }
+
+    .status-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 99px;
+      cursor: default;
+    }
+    .status-pill.clickable { cursor: pointer; }
+    .status-pill.sync-ok { background: rgba(22, 163, 74, 0.35); border-color: rgba(134, 239, 172, 0.55); }
+    .status-pill.sync-warn { background: rgba(217, 119, 6, 0.38); border-color: rgba(253, 224, 71, 0.55); }
+
+    .backup-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.15);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.25); }
+
+    /* Stats */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      max-width: 1100px;
+      margin: -34px auto 16px;
+      padding: 0 calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left));
+    }
+    @media (max-width: 560px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 13px 10px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+    .stat-value { font-size: 1.38rem; font-weight: 800; color: var(--primary); line-height: 1.25; }
+    .stat-value.streak { color: var(--gold); }
+    .stat-label { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+
+    /* Daily Goal Bar */
+    .goal-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .goal-card:hover { border-color: var(--primary); }
+    .goal-card.met {
+      background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+      border-color: #86efac;
+    }
+    .goal-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .goal-meta { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+    .goal-card.met .goal-meta { color: #166534; }
+
+    /* Combo Card */
+    .combo-card {
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      border: 2px solid #f59e0b;
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .combo-badge {
+      display: inline-block;
+      background: var(--gold);
+      color: white;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 99px;
+      margin-bottom: 6px;
+    }
+    .combo-title { font-size: 1.18rem; font-weight: 800; color: #78350f; }
+    .combo-doors { font-size: 0.88rem; color: #92400e; margin-top: 4px; }
+
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-secondary {
+      background: #f1f5f9;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 14px;
+      border-radius: 11px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .btn-secondary:hover { background: #e2e8f0; }
+    .btn-danger {
+      background: var(--danger-light);
+      color: var(--danger);
+      border: 1px solid #fecdd3;
+      padding: 9px 14px;
+      border-radius: 11px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 18px;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 8px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      font-family: inherit;
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-btn.active {
+      background: var(--primary-light);
+      color: var(--primary-dark);
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .search-input, .filter-select, .form-input, .form-textarea {
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 1rem; /* 16px prevents automatic zoom on iOS Safari */
+      background: var(--card);
+      color: var(--text);
+    }
+    .search-input { flex: 1; min-width: 200px; }
+    .form-input, .form-textarea { width: 100%; }
+    .form-input:focus, .search-input:focus, .filter-select:focus {
+      outline: 2px solid var(--primary-light);
+      border-color: var(--primary);
+    }
+
+    /* Action List */
+    .actions-list { display: grid; gap: 10px; }
+    .action-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+      transition: 0.2s;
+      cursor: pointer;
+    }
+    .action-item:hover { border-color: var(--primary); }
+    .action-item.completed {
+      background: #f0fdf4;
+      border-color: #86efac;
+    }
+    .checkbox {
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      border: 2px solid #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+      font-weight: bold;
+      color: white;
+    }
+    .action-item.completed .checkbox {
+      background: #16a34a;
+      border-color: #16a34a;
+    }
+    .action-content { flex: 1; }
+    .action-title { font-weight: 700; font-size: 1.04rem; }
+    .action-item.completed .action-title { text-decoration: line-through; color: #166534; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .tag {
+      font-size: 0.78rem;
+      padding: 2px 8px;
+      border-radius: 8px;
+      background: #f1f5f9;
+      color: #334155;
+      font-weight: 500;
+    }
+    .combo-pill {
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: var(--gold);
+      background: var(--gold-light);
+      padding: 4px 10px;
+      border-radius: 99px;
+      white-space: nowrap;
+    }
+
+    /* Doors Grid */
+    .category-section { margin-bottom: 24px; }
+    .category-title {
+      font-size: 1.12rem;
+      font-weight: 800;
+      margin-bottom: 12px;
+      color: var(--primary-dark);
+    }
+    .doors-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 14px;
+    }
+    .door-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .door-card:hover { transform: translateY(-2px); border-color: var(--primary); }
+    .door-card.complete {
+      border: 2px solid #f59e0b;
+      background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
+    }
+    .door-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+    .door-name { font-weight: 800; font-size: 1.04rem; }
+    .door-count { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+    .progress-bar {
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 99px;
+      transition: width 0.3s ease;
+    }
+    .door-card.complete .progress-fill { background: #f59e0b; }
+
+    /* History & Streak Tab */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .panel-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+    .panel-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .heatmap-grid {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 6px;
+    }
+    @media (max-width: 480px) {
+      .heatmap-grid { grid-template-columns: repeat(6, 1fr); }
+    }
+    .heat-cell {
+      aspect-ratio: 1;
+      border-radius: 8px;
+      background: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #475569;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .heat-cell.lv1 { background: #ccfbf1; color: #115e59; }
+    .heat-cell.lv2 { background: #5eead4; color: #0f172a; }
+    .heat-cell.lv3 { background: #14b8a6; color: #fff; }
+    .heat-cell.lv4 { background: #0f766e; color: #fff; }
+    .heat-cell.today { border: 2px solid var(--gold); }
+    .heat-legend {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 10px;
+      justify-content: flex-end;
+    }
+    .legend-dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+    .settings-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .settings-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .settings-desc { font-size: 0.84rem; color: var(--muted); }
+    .goal-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip-btn {
+      padding: 6px 12px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .chip-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .toggle-btn {
+      padding: 6px 14px;
+      border-radius: 99px;
+      border: none;
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 800;
+      cursor: pointer;
+      background: #e2e8f0;
+      color: #475569;
+    }
+    .toggle-btn.on { background: #16a34a; color: #fff; }
+
+    .history-list { display: grid; gap: 10px; }
+    .history-day {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .history-day:hover { border-color: var(--primary); }
+    .history-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .history-date { font-weight: 800; font-size: 0.96rem; }
+    .history-badge {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 99px;
+      background: var(--primary-light);
+      color: var(--primary-dark);
+    }
+    .history-badge.today { background: var(--gold-light); color: #92400e; }
+    .history-details {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* Warnings */
+    .warning-card {
+      background: var(--card);
+      border: 1px solid #fecdd3;
+      border-right: 5px solid var(--danger);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .warning-card h3 { color: var(--danger); margin-bottom: 8px; font-size: 1.1rem; }
+    .warning-card ul { padding-right: 20px; color: #334155; }
+    .warning-card li { margin-bottom: 4px; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.52);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--card);
+      border-radius: 20px;
+      max-width: 560px;
+      width: 100%;
+      max-height: 86dvh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 20px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .close-btn {
+      background: #f1f5f9;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      font-size: 1.15rem;
+      cursor: pointer;
+    }
+
+    .form-group { margin-bottom: 12px; }
+    .form-label { display: block; font-size: 0.88rem; font-weight: 700; margin-bottom: 4px; }
+    .form-hint { font-size: 0.78rem; color: var(--muted); margin-top: 3px; }
+    .modal-section {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .modal-section h3 {
+      font-size: 0.98rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+      color: var(--primary-dark);
+    }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .sql-box {
+      direction: ltr;
+      text-align: left;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.74rem;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 10px;
+      border-radius: 10px;
+      overflow-x: auto;
+      white-space: pre;
+      margin: 8px 0;
+    }
+    details summary {
+      cursor: pointer;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-top: 8px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%) translateY(140px);
+      background: #0f172a;
+      color: white;
+      padding: 12px 20px;
+      border-radius: 14px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+      z-index: 200;
+      transition: transform 0.3s ease;
+      max-width: 92vw;
+      text-align: center;
+      font-size: 0.92rem;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-top">
+      <div>
+        <h1>متتبع أبواب الخير</h1>
+        <p>نظام الثمار المتعددة (Combo) — العمل الواحد يفتح لك عدة أبواب</p>
+        <div class="status-pills">
+          <div class="status-pill hidden" id="offlineBadge">📡 وضع بدون إنترنت</div>
+          <div class="status-pill clickable hidden" id="syncBadge" onclick="openSyncModal()">☁️ مزامنة</div>
+          <div class="status-pill hidden" id="todayDateBadge"></div>
+        </div>
+      </div>
+      <div class="backup-actions">
+        <button class="btn-ghost" onclick="openSyncModal()">☁️ المزامنة والنسخ</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-value" id="statActions">0/0</div>
+      <div class="stat-label">أعمال اليوم</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="statDoors">0/0</div>
+      <div class="stat-label">الأبواب المكتملة</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value streak" id="statStreak">0</div>
+      <div class="stat-label">🔥 سلسلة الأيام</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="statPercent">0%</div>
+      <div class="stat-label">نسبة اليوم</div>
+    </div>
+  </div>
+
+  <main class="container">
+    <div class="goal-card" id="goalCard" onclick="switchTabByName('history')">
+      <div class="goal-top">
+        <span id="goalLabel">هدف اليوم: 0 / 5 أعمال</span>
+        <span class="goal-meta" id="goalMeta">اضغط لتعديل الهدف والسجل</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="goalFill" style="width:0%"></div></div>
+    </div>
+
+    <div class="combo-card" id="comboCard"></div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="actions" onclick="switchTab('actions', this)">الأعمال اليومية</button>
+      <button class="tab-btn" data-tab="doors" onclick="switchTab('doors', this)">بطاقات الثمار (الأبواب)</button>
+      <button class="tab-btn" data-tab="history" onclick="switchTab('history', this)">السجل والسلسلة</button>
+      <button class="tab-btn" data-tab="warnings" onclick="switchTab('warnings', this)">المحاذير</button>
+    </div>
+
+    <!-- Tab 1: Actions -->
+    <section id="tab-actions">
+      <div class="controls">
+        <input type="text" id="searchInput" class="search-input" placeholder="ابحث عن عمل أو باب (مثل: الملك، الوضوء، الصدقة)..." oninput="renderActions()" />
+        <select id="categoryFilter" class="filter-select" onchange="renderActions()">
+          <option value="all">جميع الفئات الكبرى</option>
+          <option value="أبواب الجنة والدرجات">🏆 أبواب الجنة والدرجات</option>
+          <option value="النجاة والأمان">🛡️ النجاة والأمان</option>
+          <option value="الأجور والمضاعفات">✨ الأجور والمضاعفات</option>
+          <option value="القرب والبركة">❤️ القرب والبركة</option>
+        </select>
+      </div>
+      <div class="actions-list" id="actionsList"></div>
+    </section>
+
+    <!-- Tab 2: Doors -->
+    <section id="tab-doors" class="hidden"></section>
+
+    <!-- Tab 3: History & Streak -->
+    <section id="tab-history" class="hidden"></section>
+
+    <!-- Tab 4: Warnings -->
+    <section id="tab-warnings" class="hidden"></section>
+  </main>
+
+  <!-- Door Actions Modal -->
+  <div class="modal-backdrop" id="doorModal" onclick="if(event.target===this) closeModal('doorModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle" style="font-size: 1.2rem;"></h2>
+        <button class="close-btn" onclick="closeModal('doorModal')">×</button>
+      </div>
+      <div id="modalBody" class="actions-list"></div>
+    </div>
+  </div>
+
+  <!-- Sync & Backup Modal -->
+  <div class="modal-backdrop" id="syncModal" onclick="if(event.target===this) closeModal('syncModal')">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 style="font-size: 1.15rem;">☁️ المزامنة بين آيفون وآيباد + النسخ الاحتياطي</h2>
+        <button class="close-btn" onclick="closeModal('syncModal')">×</button>
+      </div>
+
+      <div class="modal-section">
+        <h3>المزامنة التلقائية عبر السحابة (Supabase — مجاني)</h3>
+        <p class="form-hint" style="margin-bottom: 10px;">
+          باش يتزامن تقدمك تلقائياً بين الآيفون والآيباد (مع استمرار العمل بدون إنترنت)، أدخل معلومات مشروعك المجاني على <strong>Supabase</strong> ونفس <strong>كود المزامنة</strong> في كلا الجهازين.
+        </p>
+
+        <div id="syncStatusBox" class="form-hint" style="margin-bottom: 10px; font-weight: 700; color: #0f766e;"></div>
+
+        <div class="form-group">
+          <label class="form-label" for="syncUrl">رابط المشروع (Project URL)</label>
+          <input id="syncUrl" class="form-input" dir="ltr" type="url" placeholder="https://xxxxxxxx.supabase.co" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="syncKey">المفتاح العام (Anon Key)</label>
+          <input id="syncKey" class="form-input" dir="ltr" type="password" placeholder="eyJhbGciOi..." />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="syncCode">كود المزامنة الخاص بك (سرّي)</label>
+          <input id="syncCode" class="form-input" dir="ltr" type="text" placeholder="مثال: khair-ahmed-2026-9842" />
+          <div class="form-hint">اختر كوداً طويلاً وصعب التخمين، واستعمل نفس الكود فـ الآيفون والآيباد.</div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn-primary" onclick="saveSyncConfig()">حفظ ومزامنة الآن</button>
+          <button class="btn-secondary" id="manualSyncBtn" onclick="syncNow(true)">🔄 مزامنة</button>
+          <button class="btn-danger hidden" id="disableSyncBtn" onclick="disableSync()">إيقاف</button>
+        </div>
+
+        <details>
+          <summary>كيفاش تنشئ جدول Supabase المجاني فـ دقيقة؟</summary>
+          <p class="form-hint" style="margin-top: 6px;">
+            1. أنشئ حساباً مجانياً على <strong>supabase.com</strong> ثم أنشئ مشروعاً جديداً.<br/>
+            2. افتح <strong>SQL Editor</strong> والصق الكود التالي ثم اضغط <strong>Run</strong>:
+          </p>
+          <div class="sql-box" id="sqlSnippet">create table if not exists public.abwab_sync (
+  sync_code text primary key,
+  payload jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.abwab_sync enable row level security;
+
+create policy "abwab_sync_read" on public.abwab_sync
+  for select using (true);
+create policy "abwab_sync_insert" on public.abwab_sync
+  for insert with check (true);
+create policy "abwab_sync_update" on public.abwab_sync
+  for update using (true) with check (true);</div>
+          <button class="btn-secondary" style="font-size:0.8rem; padding:6px 10px;" onclick="copySql()">نسخ كود SQL</button>
+          <p class="form-hint" style="margin-top: 6px;">
+            3. من <strong>Settings → API</strong> انسخ <strong>Project URL</strong> و <strong>anon public key</strong> وحطهم هنا.
+          </p>
+        </details>
+      </div>
+
+      <div class="modal-section">
+        <h3>النسخ الاحتياطي المحلي (ملف JSON)</h3>
+        <p class="form-hint" style="margin-bottom: 10px;">
+          يشمل جميع أعمال اليوم والسجل الكامل والسلسلة وإعداداتك. يمكنك حفظه في <strong>iCloud Drive</strong>.
+        </p>
+        <div class="btn-row">
+          <button class="btn-secondary" onclick="exportProgress()">⬇️ تصدير نسخة كاملة</button>
+          <button class="btn-secondary" onclick="document.getElementById('importFile').click()">⬆️ استيراد نسخة</button>
+          <input type="file" id="importFile" accept=".json" class="hidden" onchange="importProgress(event)" />
+        </div>
+      </div>
+
+      <div class="modal-section" style="background: #fff1f2; border-color: #fecdd3; margin-bottom: 0;">
+        <h3 style="color: var(--danger);">إعادة التعيين</h3>
+        <p class="form-hint" style="margin-bottom: 8px;">الأيام السابقة في السجل تبقى محفوظة دائماً.</p>
+        <div class="btn-row">
+          <button class="btn-danger" onclick="resetTodayProgress()">تصفير أعمال اليوم</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const LEGACY_STORAGE_KEY = 'abwab_khair_progress_v1';
+    const STATE_KEY = 'abwab_khair_state_v2';
+    const SYNC_CONFIG_KEY = 'abwab_khair_sync_config_v1';
+
+    const DOORS = [
+      // أبواب الجنة والدرجات
+      { id: 'najet_nar', name: 'النجاة من النار', cat: 'النجاة والأمان' },
+      { id: 'tabshir_janna', name: 'التبشير بالجنة', cat: 'أبواب الجنة والدرجات' },
+      { id: 'janna_bila_hisab', name: 'الجنة بلا حساب ولا عذاب', cat: 'أبواب الجنة والدرجات' },
+      { id: 'bayt_janna', name: 'بيت في الجنة', cat: 'أبواب الجنة والدرجات' },
+      { id: 'taj_waqar', name: 'تاج وحلل الوقار والكرامة', cat: 'أبواب الجنة والدرجات' },
+      { id: 'raf_darajat', name: 'رفع الدرجات في الجنة', cat: 'أبواب الجنة والدرجات' },
+      { id: 'ghoraf_olya', name: 'الغرف العليا من الجنة', cat: 'أبواب الجنة والدرجات' },
+      { id: 'rofqat_nabi', name: 'رفقة النبي ﷺ في الجنة', cat: 'أبواب الجنة والدرجات' },
+      // الأجور والمضاعفات
+      { id: 'ajr_mujahid', name: 'أجر المجاهد', cat: 'الأجور والمضاعفات' },
+      { id: 'ajr_shahid', name: 'أجر الشهيد', cat: 'الأجور والمضاعفات' },
+      { id: 'ajr_saim', name: 'أجر الصائم القائم', cat: 'الأجور والمضاعفات' },
+      { id: 'ajr_qiyam', name: 'أجر قيام الليل', cat: 'الأجور والمضاعفات' },
+      { id: 'hasanat_kathira', name: 'حسنات كثيرة', cat: 'الأجور والمضاعفات' },
+      { id: 'itq_riqab', name: 'عتق الرقاب', cat: 'الأجور والمضاعفات' },
+      { id: 'maghfira_kabair', name: 'لمغفرة الكبائر', cat: 'الأجور والمضاعفات' },
+      { id: 'maghfira_taqadam', name: 'لمغفرة ما تقدم', cat: 'الأجور والمضاعفات' },
+      { id: 'itfa_ghadab', name: 'لإطفاء غضب الله', cat: 'الأجور والمضاعفات' },
+      // القرب والبركة
+      { id: 'hayat_tayiba', name: 'للحياة الطيبة', cat: 'القرب والبركة' },
+      { id: 'saat_rizq', name: 'لسعة الرزق', cat: 'القرب والبركة' },
+      { id: 'sallat_malaika', name: 'ليصلي عليك الله والملائكة', cat: 'القرب والبركة' },
+      { id: 'qada_haja', name: 'لقضاء الحاجة', cat: 'القرب والبركة' },
+      { id: 'baraka', name: 'للبركة', cat: 'القرب والبركة' },
+      { id: 'maiyat_allah', name: 'لمعية الله', cat: 'القرب والبركة' },
+      { id: 'idhak_rabb', name: 'لإضحاك ربك', cat: 'القرب والبركة' },
+      { id: 'zhil_arsh', name: 'ظل العرش', cat: 'القرب والبركة' },
+      { id: 'noor_qiyama', name: 'نور يوم القيامة', cat: 'القرب والبركة' },
+      { id: 'shafee_qiyama', name: 'شفيع يوم القيامة', cat: 'القرب والبركة' },
+      { id: 'shafaat_nabi', name: 'شفاعة النبي ﷺ', cat: 'القرب والبركة' },
+      { id: 'irda_allah', name: 'لإرضاء الله', cat: 'القرب والبركة' },
+      { id: 'mahabat_allah', name: 'تنيل محبة الله', cat: 'القرب والبركة' },
+      { id: 'khair_khalq', name: 'خير خلق الله', cat: 'القرب والبركة' },
+      // النجاة والأمان
+      { id: 'najat_sirat', name: 'النجاة على الصراط', cat: 'النجاة والأمان' },
+      { id: 'husn_khatima', name: 'حسن الخاتمة', cat: 'النجاة والأمان' },
+      { id: 'qabr_rawda', name: 'القبر روضة جنة', cat: 'النجاة والأمان' },
+      { id: 'amn_faza', name: 'الأمن يوم الفزع الأكبر', cat: 'النجاة والأمان' },
+      { id: 'thabat_fitan', name: 'الثبات في زمن الفتن', cat: 'النجاة والأمان' },
+    ];
+
+    const ACTIONS = [
+      { id: 'salat_nabi', title: 'الإكثار من الصلاة على النبي ﷺ', doors: ['raf_darajat', 'sallat_malaika', 'qada_haja', 'shafaat_nabi'] },
+      { id: 'qiyam_layl', title: 'قيام الليل', doors: ['janna_bila_hisab', 'idhak_rabb', 'maghfira_taqadam', 'ghoraf_olya'] },
+      { id: 'sadaqa', title: 'الصدقة والإنفاق في سبيل الله', doors: ['najet_nar', 'saat_rizq', 'zhil_arsh', 'amn_faza', 'itfa_ghadab', 'irda_allah'] },
+      { id: 'tawhid', title: 'التوحيد والإخلاص', doors: ['najet_nar', 'tabshir_janna', 'qabr_rawda', 'amn_faza'] },
+      { id: 'quran', title: 'تلاوة القرآن الكريم وتعلمه', doors: ['taj_waqar', 'raf_darajat', 'hayat_tayiba', 'baraka', 'shafee_qiyama', 'thabat_fitan', 'khair_khalq'] },
+      { id: 'sura_mulk', title: 'قراءة سورة الملك', doors: ['shafee_qiyama', 'qabr_rawda', 'maghfira_taqadam'] },
+      { id: 'husn_khuluq', title: 'حسن الخلق ولين الكلام', doors: ['najet_nar', 'bayt_janna', 'ajr_saim', 'rofqat_nabi', 'ghoraf_olya', 'khair_khalq'] },
+      { id: 'dhikr', title: 'ذكر الله تعالى', doors: ['raf_darajat', 'hayat_tayiba', 'qada_haja', 'maiyat_allah', 'zhil_arsh', 'maghfira_taqadam'] },
+      { id: 'iyadat_marid', title: 'عيادة المريض', doors: ['tabshir_janna', 'bayt_janna', 'sallat_malaika', 'maiyat_allah'] },
+      { id: 'sadaqa_haja', title: 'نفع الناس وقضاء حوائجهم', doors: ['qada_haja', 'najat_sirat', 'hasanat_kathira', 'mahabat_allah', 'khair_khalq', 'itq_riqab'] },
+      { id: 'istighfar', title: 'ملازمة الاستغفار والتوبة', doors: ['tabshir_janna', 'saat_rizq', 'qada_haja', 'husn_khatima', 'maghfira_kabair', 'itfa_ghadab', 'thabat_fitan', 'mahabat_allah'] },
+      { id: 'fajr_isha', title: 'صلاة الفجر والعصر/العشاء في جماعة', doors: ['najet_nar', 'noor_qiyama', 'ajr_qiyam', 'maghfira_taqadam'] },
+      { id: 'wudu', title: 'الوضوء وإسباغه', doors: ['noor_qiyama', 'maghfira_taqadam'] },
+      { id: 'sura_ikhlas_10', title: 'قراءة سورة الإخلاص (10 مرات)', doors: ['bayt_janna', 'hasanat_kathira', 'mahabat_allah'] },
+      { id: 'saim', title: 'الصيام (رمضان والنوافل)', doors: ['najet_nar', 'tabshir_janna', 'raf_darajat', 'shafee_qiyama', 'maghfira_taqadam', 'hasanat_kathira', 'ghoraf_olya'] },
+      { id: 'taqwa', title: 'تقوى الله تعالى', doors: ['tabshir_janna', 'saat_rizq', 'qada_haja', 'baraka', 'maiyat_allah', 'najat_sirat', 'amn_faza', 'ghoraf_olya'] },
+      { id: 'birr_walidayn', title: 'بر الوالدين وإرضائهما بالمعروف', doors: ['ajr_mujahid', 'irda_allah'] },
+      { id: 'sai_armala', title: 'السعي على الأرملة والمسكين', doors: ['ajr_mujahid', 'ajr_saim'] },
+      { id: 'jihad', title: 'الجهاد في سبيل الله', doors: ['najet_nar', 'bayt_janna', 'raf_darajat', 'maiyat_allah', 'noor_qiyama', 'hasanat_kathira', 'itq_riqab', 'khair_khalq'] },
+      { id: 'adab_jumua', title: 'المحافظة على آداب الجمعة', doors: ['ajr_saim', 'maghfira_taqadam', 'hasanat_kathira'] },
+      { id: 'dua', title: 'الدعاء (خاصة في السجود وآخر الليل)', doors: ['saat_rizq', 'qada_haja', 'maiyat_allah', 'husn_khatima', 'thabat_fitan', 'itfa_ghadab'] },
+      { id: 'silat_rahim', title: 'صلة الرحم', doors: ['saat_rizq', 'rofqat_nabi'] },
+      { id: 'nawafil', title: 'السنن الرواتب وكثرة النوافل', doors: ['najet_nar', 'bayt_janna', 'shafaat_nabi', 'rofqat_nabi', 'mahabat_allah'] },
+      { id: 'sadd_furaj', title: 'سد الفرج ووصل الصفوف', doors: ['bayt_janna', 'raf_darajat', 'sallat_malaika'] },
+      { id: 'shukr', title: 'حمد الله وشكره على النعم', doors: ['saat_rizq', 'maghfira_taqadam', 'irda_allah'] },
+      { id: 'sabr', title: 'الصبر والرضا بقضاء الله', doors: ['tabshir_janna', 'hayat_tayiba', 'maiyat_allah', 'ajr_shahid'] },
+      { id: 'hub_fillah', title: 'الحب والتزاور في الله', doors: ['zhil_arsh', 'noor_qiyama', 'amn_faza', 'mahabat_allah'] },
+      { id: 'buka_khashya', title: 'البكاء من خشية الله', doors: ['najet_nar', 'zhil_arsh', 'amn_faza'] },
+      { id: 'hajj_umra', title: 'الحج والعمرة', doors: ['ajr_mujahid', 'saat_rizq', 'noor_qiyama', 'maghfira_kabair', 'maghfira_taqadam'] },
+      { id: 'tawakkul', title: 'التوكل على الله', doors: ['janna_bila_hisab', 'saat_rizq', 'mahabat_allah'] },
+      { id: 'sidq', title: 'الصدق مع الله وفي الحديث والبيع', doors: ['tabshir_janna', 'baraka', 'husn_khatima', 'rofqat_nabi'] },
+      { id: 'iman_amal', title: 'الإيمان والعمل الصالح', doors: ['tabshir_janna', 'raf_darajat', 'hayat_tayiba', 'amn_faza', 'irda_allah', 'ghoraf_olya'] },
+      { id: 'tala_baqara', title: 'قراءة سورة البقرة وآل عمران', doors: ['baraka', 'shafee_qiyama'] },
+      { id: 'sayyid_istighfar', title: 'سيد الاستغفار وآية الكرسي والتسبيح', doors: ['tabshir_janna'] },
+      { id: 'dua_akhir_kalam', title: 'الختم بلا إله إلا الله', doors: ['najet_nar', 'tabshir_janna'] },
+      { id: 'kafala_banat', title: 'تربية البنات وإعالتهن وكفالة اليتيم', doors: ['najet_nar', 'rofqat_nabi'] },
+      { id: 'duha', title: 'صلاة الضحى', doors: ['najet_nar'] },
+      { id: 'musafaha', title: 'مصافحة المسلمين', doors: ['maghfira_taqadam'] },
+      { id: 'siwak', title: 'السواك', doors: ['irda_allah'] },
+      { id: 'istikhara', title: 'صلاة الاستخارة', doors: ['hayat_tayiba'] },
+      { id: 'talab_ilm', title: 'طلب العلم وتعليم الناس الخير', doors: ['raf_darajat', 'sallat_malaika', 'noor_qiyama', 'thabat_fitan'] },
+    ];
+
+    const WARNINGS = [
+      {
+        title: '⚠️ أسباب سوء الخاتمة (للاجتناب)',
+        items: ['الشرك والكفر', 'النفاق الأكبر', 'حب الدنيا والانقطاع عن الآخرة', 'ترك العمل الصالح والفرائض', 'الرياء', 'ترك الهجرة من ديار الكفر والاضطهاد مع القدرة']
+      },
+      {
+        title: '⚠️ موجبات عذاب القبر (للاجتناب)',
+        items: ['الشرك والكفر', 'النفاق الأكبر', 'عدم الاستبراء من البول', 'النميمة', 'الغلول من الغنيمة', 'النوم عن الصلاة المكتوبة', 'النياحة', 'الكذب', 'الزنا', 'أكل الربا']
+      },
+      {
+        title: '⚠️ أسباب غضب الله (للاجتناب)',
+        items: ['الكفر والتشجيع عليه', 'النفاق الأكبر', 'الصد عن دين الله', 'القتل العمد', 'التولي يوم الزحف', 'الزنا', 'منازعة الرب', 'تلقيب ملك الملوك', 'اتخاذ قبور الأنبياء مساجد', 'ظلم العبد', 'إيذاء رسول الله ﷺ']
+      }
+    ];
+
+    const VALID_ACTION_IDS = new Set(ACTIONS.map(a => a.id));
+
+    // ---- Date Helpers (Local Timezone) ----
+    function getLocalDateKey(date = new Date()) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseDateKey(key) {
+      const [y, m, d] = key.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function addDays(key, delta) {
+      const dt = parseDateKey(key);
+      dt.setDate(dt.getDate() + delta);
+      return getLocalDateKey(dt);
+    }
+
+    function formatArabicDate(key) {
+      const dt = parseDateKey(key);
+      try {
+        return dt.toLocaleDateString('ar-MA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      } catch {
+        return key;
+      }
+    }
+
+    function getDoorById(id) {
+      return DOORS.find(d => d.id === id);
+    }
+
+    function getActionById(id) {
+      return ACTIONS.find(a => a.id === id);
+    }
+
+    function countUniqueDoors(actionIds) {
+      const s = new Set();
+      actionIds.forEach(id => {
+        const a = getActionById(id);
+        if (a) a.doors.forEach(d => s.add(d));
+      });
+      return s.size;
+    }
+
+    // ---- State & Migration ----
+    function createDefaultState() {
+      return {
+        version: 2,
+        todayKey: getLocalDateKey(),
+        completedToday: [],
+        todayToggles: {},
+        history: {},
+        dailyGoal: 5,
+        autoReset: true,
+        settingsUpdatedAt: 0,
+        updatedAt: Date.now()
+      };
+    }
+
+    function normalizeState(raw) {
+      const base = createDefaultState();
+      if (!raw || typeof raw !== 'object') return base;
+      const todayKey = typeof raw.todayKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.todayKey)
+        ? raw.todayKey
+        : getLocalDateKey();
+      const completedToday = Array.isArray(raw.completedToday)
+        ? [...new Set(raw.completedToday.filter(id => VALID_ACTION_IDS.has(id)))]
+        : [];
+      const history = {};
+      if (raw.history && typeof raw.history === 'object') {
+        Object.entries(raw.history).forEach(([k, v]) => {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return;
+          const arr = Array.isArray(v) ? v : (v && Array.isArray(v.actions) ? v.actions : []);
+          const clean = [...new Set(arr.filter(id => VALID_ACTION_IDS.has(id)))];
+          if (clean.length > 0) {
+            history[k] = { actions: clean, doors: countUniqueDoors(clean) };
+          }
+        });
+      }
+      const todayToggles = (raw.todayToggles && typeof raw.todayToggles === 'object') ? { ...raw.todayToggles } : {};
+      return {
+        version: 2,
+        todayKey,
+        completedToday,
+        todayToggles,
+        history,
+        dailyGoal: Math.max(1, Math.min(ACTIONS.length, Number(raw.dailyGoal) || 5)),
+        autoReset: raw.autoReset !== false,
+        settingsUpdatedAt: Number(raw.settingsUpdatedAt) || 0,
+        updatedAt: Number(raw.updatedAt) || Date.now()
+      };
+    }
+
+    function loadState() {
+      try {
+        const rawV2 = localStorage.getItem(STATE_KEY);
+        if (rawV2) {
+          return normalizeState(JSON.parse(rawV2));
+        }
+        // Seamless migration from v1
+        const rawV1 = localStorage.getItem(LEGACY_STORAGE_KEY);
+        if (rawV1) {
+          const parsedV1 = JSON.parse(rawV1);
+          if (Array.isArray(parsedV1)) {
+            const clean = [...new Set(parsedV1.filter(id => VALID_ACTION_IDS.has(id)))];
+            const st = createDefaultState();
+            const now = Date.now();
+            st.completedToday = clean;
+            clean.forEach(id => { st.todayToggles[id] = { done: true, ts: now }; });
+            if (clean.length > 0) {
+              st.history[st.todayKey] = { actions: [...clean], doors: countUniqueDoors(clean) };
+            }
+            st.updatedAt = now;
+            return st;
+          }
+        }
+      } catch {}
+      return createDefaultState();
+    }
+
+    let state = loadState();
+    let expandedHistoryDay = null;
+    let syncTimer = null;
+    let isSyncing = false;
+    let lastSyncState = 'idle'; // idle | syncing | ok | error | offline
+
+    function syncTodayIntoHistory() {
+      const clean = [...new Set(state.completedToday)];
+      state.completedToday = clean;
+      if (clean.length > 0) {
+        state.history[state.todayKey] = { actions: [...clean], doors: countUniqueDoors(clean) };
+      } else {
+        delete state.history[state.todayKey];
+      }
+    }
+
+    function saveState(triggerCloud = true) {
+      syncTodayIntoHistory();
+      try {
+        localStorage.setItem(STATE_KEY, JSON.stringify(state));
+        // Keep legacy key synced for safety
+        localStorage.setItem(LEGACY_STORAGE_KEY, JSON.stringify(state.completedToday));
+      } catch {
+        showToast('تعذّر الحفظ في ذاكرة الجهاز.');
+      }
+      if (triggerCloud) scheduleSync();
+    }
+
+    function checkAutoReset(notify = false) {
+      const nowKey = getLocalDateKey();
+      if (!state.autoReset || state.todayKey === nowKey) return false;
+      // Archive previous day safely before resetting
+      if (state.completedToday.length > 0) {
+        state.history[state.todayKey] = {
+          actions: [...new Set(state.completedToday)],
+          doors: countUniqueDoors(state.completedToday)
+        };
+      }
+      state.todayKey = nowKey;
+      // Restore if today already exists in history (e.g., from sync)
+      const existingToday = state.history[nowKey];
+      state.completedToday = existingToday ? [...existingToday.actions] : [];
+      state.todayToggles = {};
+      state.updatedAt = Date.now();
+      saveState(false);
+      if (notify) {
+        showToast('🌅 يوم جديد مبارك! تم حفظ إنجازات الأمس في السجل.');
+      }
+      return true;
+    }
+
+    // ---- Streak Calculations ----
+    function computeStreakStats() {
+      const activeKeys = Object.keys(state.history)
+        .filter(k => state.history[k]?.actions?.length > 0)
+        .sort();
+      const activeSet = new Set(activeKeys);
+      const todayKey = getLocalDateKey();
+
+      // Current streak: alive if today or yesterday has >= 1 deed
+      let current = 0;
+      let cursor = activeSet.has(todayKey) ? todayKey : addDays(todayKey, -1);
+      while (activeSet.has(cursor)) {
+        current++;
+        cursor = addDays(cursor, -1);
+      }
+
+      // Best streak across entire history
+      let best = 0;
+      let run = 0;
+      let prev = null;
+      for (const key of activeKeys) {
+        if (prev && addDays(prev, 1) === key) {
+          run++;
+        } else {
+          run = 1;
+        }
+        if (run > best) best = run;
+        prev = key;
+      }
+
+      let totalDeeds = 0;
+      activeKeys.forEach(k => { totalDeeds += state.history[k].actions.length; });
+
+      return { current, best, activeDays: activeKeys.length, totalDeeds };
+    }
+
+    // ---- Sync Config & Engine (Supabase REST, offline-first) ----
+    function loadSyncConfig() {
+      try {
+        const cfg = JSON.parse(localStorage.getItem(SYNC_CONFIG_KEY) || '{}');
+        return {
+          url: (cfg.url || '').trim().replace(/\/+$/, ''),
+          anonKey: (cfg.anonKey || '').trim(),
+          syncCode: (cfg.syncCode || '').trim(),
+          enabled: Boolean(cfg.enabled && cfg.url && cfg.anonKey && cfg.syncCode),
+          lastSyncAt: cfg.lastSyncAt || null
+        };
+      } catch {
+        return { url: '', anonKey: '', syncCode: '', enabled: false, lastSyncAt: null };
+      }
+    }
+
+    function saveSyncConfigObj(cfg) {
+      try {
+        localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(cfg));
+      } catch {}
+    }
+
+    function mergeStates(localRaw, remoteRaw) {
+      const local = normalizeState(localRaw);
+      const remote = normalizeState(remoteRaw);
+      const nowKey = getLocalDateKey();
+
+      // Merge all historical dates by union so nothing done on either device is lost
+      const mergedHistory = {};
+      const allDates = new Set([...Object.keys(local.history), ...Object.keys(remote.history)]);
+      allDates.forEach(d => {
+        if (d === nowKey) return; // handled below with LWW toggles
+        const la = local.history[d]?.actions || [];
+        const ra = remote.history[d]?.actions || [];
+        const merged = [...new Set([...la, ...ra].filter(id => VALID_ACTION_IDS.has(id)))];
+        if (merged.length > 0) {
+          mergedHistory[d] = { actions: merged, doors: countUniqueDoors(merged) };
+        }
+      });
+
+      // For today: merge per-action toggles using latest timestamp (handles both check & uncheck!)
+      const localIsToday = local.todayKey === nowKey;
+      const remoteIsToday = remote.todayKey === nowKey;
+      const mergedToggles = {};
+      const todaySet = new Set();
+
+      if (localIsToday) local.completedToday.forEach(id => todaySet.add(id));
+      if (remoteIsToday) remote.completedToday.forEach(id => todaySet.add(id));
+
+      const toggleIds = new Set([
+        ...(localIsToday ? Object.keys(local.todayToggles || {}) : []),
+        ...(remoteIsToday ? Object.keys(remote.todayToggles || {}) : [])
+      ]);
+
+      toggleIds.forEach(id => {
+        if (!VALID_ACTION_IDS.has(id)) return;
+        const lt = localIsToday ? local.todayToggles?.[id] : null;
+        const rt = remoteIsToday ? remote.todayToggles?.[id] : null;
+        const winner = (!rt || (lt && lt.ts >= rt.ts)) ? lt : rt;
+        if (winner) {
+          mergedToggles[id] = winner;
+          if (winner.done) todaySet.add(id);
+          else todaySet.delete(id);
+        }
+      });
+
+      const mergedToday = [...todaySet];
+      if (mergedToday.length > 0) {
+        mergedHistory[nowKey] = { actions: mergedToday, doors: countUniqueDoors(mergedToday) };
+      }
+
+      const useRemoteSettings = remote.settingsUpdatedAt > local.settingsUpdatedAt;
+      return {
+        version: 2,
+        todayKey: nowKey,
+        completedToday: mergedToday,
+        todayToggles: mergedToggles,
+        history: mergedHistory,
+        dailyGoal: useRemoteSettings ? remote.dailyGoal : local.dailyGoal,
+        autoReset: useRemoteSettings ? remote.autoReset : local.autoReset,
+        settingsUpdatedAt: Math.max(local.settingsUpdatedAt, remote.settingsUpdatedAt),
+        updatedAt: Math.max(local.updatedAt, remote.updatedAt)
+      };
+    }
+
+    function scheduleSync() {
+      const cfg = loadSyncConfig();
+      if (!cfg.enabled) return;
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => syncNow(false), 1200);
+    }
+
+    async function fetchWithTimeout(url, options, timeoutMs = 9000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function syncNow(showFeedback = false) {
+      const cfg = loadSyncConfig();
+      if (!cfg.enabled) {
+        if (showFeedback) showToast('أدخل إعدادات المزامنة أولاً.');
+        return;
+      }
+      if (!navigator.onLine) {
+        lastSyncState = 'offline';
+        updateStatusBadges();
+        if (showFeedback) showToast('لا يوجد إنترنت حالياً — ستتم المزامنة تلقائياً عند العودة.');
+        return;
+      }
+      if (isSyncing) return;
+      isSyncing = true;
+      lastSyncState = 'syncing';
+      updateStatusBadges();
+
+      try {
+        const headers = {
+          'apikey': cfg.anonKey,
+          'Authorization': `Bearer ${cfg.anonKey}`
+        };
+
+        // 1. Pull remote state
+        const getRes = await fetchWithTimeout(
+          `${cfg.url}/rest/v1/abwab_sync?sync_code=eq.${encodeURIComponent(cfg.syncCode)}&select=payload,updated_at`,
+          { method: 'GET', headers }
+        );
+        if (!getRes.ok) {
+          throw new Error(`HTTP ${getRes.status}`);
+        }
+        const rows = await getRes.json();
+        const remotePayload = rows && rows[0] ? rows[0].payload : null;
+
+        // 2. Merge local + remote
+        if (remotePayload && typeof remotePayload === 'object' && Object.keys(remotePayload).length > 0) {
+          state = mergeStates(state, remotePayload);
+        } else {
+          checkAutoReset(false);
+        }
+        saveState(false);
+
+        // 3. Push merged state back
+        const postRes = await fetchWithTimeout(
+          `${cfg.url}/rest/v1/abwab_sync?on_conflict=sync_code`,
+          {
+            method: 'POST',
+            headers: {
+              ...headers,
+              'Content-Type': 'application/json',
+              'Prefer': 'resolution=merge-duplicates,return=minimal'
+            },
+            body: JSON.stringify({
+              sync_code: cfg.syncCode,
+              payload: state,
+              updated_at: new Date().toISOString()
+            })
+          }
+        );
+        if (!postRes.ok) {
+          throw new Error(`HTTP ${postRes.status}`);
+        }
+
+        cfg.lastSyncAt = Date.now();
+        saveSyncConfigObj(cfg);
+        lastSyncState = 'ok';
+        renderAll();
+        if (showFeedback) showToast('تمت المزامنة بنجاح بين أجهزتك ☁️✓');
+      } catch (err) {
+        lastSyncState = 'error';
+        if (showFeedback) showToast('تعذّرت المزامنة — تأكد من الرابط والمفتاح والجدول.');
+      } finally {
+        isSyncing = false;
+        updateStatusBadges();
+      }
+    }
+
+    function openSyncModal() {
+      const cfg = loadSyncConfig();
+      document.getElementById('syncUrl').value = cfg.url;
+      document.getElementById('syncKey').value = cfg.anonKey;
+      document.getElementById('syncCode').value = cfg.syncCode;
+      document.getElementById('disableSyncBtn').classList.toggle('hidden', !cfg.enabled);
+      updateStatusBadges();
+      document.getElementById('syncModal').classList.add('open');
+    }
+
+    function saveSyncConfig() {
+      const url = document.getElementById('syncUrl').value.trim().replace(/\/+$/, '');
+      const anonKey = document.getElementById('syncKey').value.trim();
+      const syncCode = document.getElementById('syncCode').value.trim();
+      if (!url || !anonKey || !syncCode) {
+        showToast('المرجو ملء الخانات الثلاث (الرابط، المفتاح، كود المزامنة).');
+        return;
+      }
+      if (!/^https:\/\//.test(url)) {
+        showToast('يجب أن يبدأ رابط Supabase بـ https://');
+        return;
+      }
+      const cfg = { url, anonKey, syncCode, enabled: true, lastSyncAt: null };
+      saveSyncConfigObj(cfg);
+      document.getElementById('disableSyncBtn').classList.remove('hidden');
+      syncNow(true);
+    }
+
+    function disableSync() {
+      const cfg = loadSyncConfig();
+      cfg.enabled = false;
+      saveSyncConfigObj(cfg);
+      lastSyncState = 'idle';
+      document.getElementById('disableSyncBtn').classList.add('hidden');
+      updateStatusBadges();
+      showToast('تم إيقاف المزامنة السحابية (بياناتك باقية محلياً).');
+    }
+
+    function copySql() {
+      const sql = document.getElementById('sqlSnippet').textContent;
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(sql).then(() => showToast('تم نسخ كود SQL بنجاح!'));
+      } else {
+        showToast('انسخ الكود يدوياً من المربع الأسود.');
+      }
+    }
+
+    function updateStatusBadges() {
+      const offlineBadge = document.getElementById('offlineBadge');
+      const syncBadge = document.getElementById('syncBadge');
+      const todayBadge = document.getElementById('todayDateBadge');
+      const statusBox = document.getElementById('syncStatusBox');
+
+      offlineBadge.classList.toggle('hidden', navigator.onLine);
+      todayBadge.textContent = `📅 ${formatArabicDate(state.todayKey)}`;
+      todayBadge.classList.remove('hidden');
+
+      const cfg = loadSyncConfig();
+      if (!cfg.enabled) {
+        syncBadge.classList.add('hidden');
+        if (statusBox) statusBox.textContent = 'الحالة: المزامنة غير مفعّلة (الحفظ محلي على هذا الجهاز فقط).';
+        return;
+      }
+
+      syncBadge.classList.remove('hidden');
+      syncBadge.classList.remove('sync-ok', 'sync-warn');
+      let label = '☁️ مزامنة';
+      if (lastSyncState === 'syncing') label = '⏳ جاري المزامنة...';
+      else if (lastSyncState === 'ok') { label = '☁️ متزامن ✓'; syncBadge.classList.add('sync-ok'); }
+      else if (lastSyncState === 'offline') { label = '☁️ بانتظار الإنترنت'; syncBadge.classList.add('sync-warn'); }
+      else if (lastSyncState === 'error') { label = '☁️ تعذّرت المزامنة'; syncBadge.classList.add('sync-warn'); }
+      syncBadge.textContent = label;
+
+      if (statusBox) {
+        const lastTxt = cfg.lastSyncAt
+          ? new Date(cfg.lastSyncAt).toLocaleTimeString('ar-MA', { hour: '2-digit', minute: '2-digit' })
+          : 'لم تتم بعد';
+        statusBox.textContent = `الحالة: مفعّلة — آخر مزامنة: ${lastTxt}`;
+      }
+    }
+
+    // ---- Core Actions ----
+    function toggleAction(id, fromModalDoorId = null) {
+      checkAutoReset(true);
+      const action = getActionById(id);
+      if (!action) return;
+      const set = new Set(state.completedToday);
+      const now = Date.now();
+      if (set.has(id)) {
+        set.delete(id);
+        state.todayToggles[id] = { done: false, ts: now };
+        showToast('تم إلغاء تأشير العمل.');
+      } else {
+        set.add(id);
+        state.todayToggles[id] = { done: true, ts: now };
+        const names = action.doors.map(d => getDoorById(d)?.name).filter(Boolean).join('، ');
+        showToast(`🎯 ممتاز! "${action.title}" فعّل لك ${action.doors.length} أبواب: ${names}`);
+      }
+      state.completedToday = [...set];
+      state.updatedAt = now;
+      saveState(true);
+      renderAll();
+      if (fromModalDoorId) openDoorModal(fromModalDoorId);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.remove('show'), 4000);
+    }
+
+    // ---- Rendering ----
+    function renderStats() {
+      const totalA = ACTIONS.length;
+      const doneSet = new Set(state.completedToday);
+      const doneA = doneSet.size;
+      let doneD = 0;
+      DOORS.forEach(d => {
+        const linked = ACTIONS.filter(a => a.doors.includes(d.id));
+        if (linked.length > 0 && linked.every(a => doneSet.has(a.id))) doneD++;
+      });
+      const streak = computeStreakStats();
+
+      document.getElementById('statActions').textContent = `${doneA}/${totalA}`;
+      document.getElementById('statDoors').textContent = `${doneD}/${DOORS.length}`;
+      document.getElementById('statStreak').textContent = `${streak.current} يوم`;
+      document.getElementById('statPercent').textContent = `${Math.round((doneA / totalA) * 100)}%`;
+
+      // Daily Goal Card
+      const goal = state.dailyGoal || 5;
+      const goalPct = Math.min(100, Math.round((doneA / goal) * 100));
+      const met = doneA >= goal;
+      const goalCard = document.getElementById('goalCard');
+      goalCard.classList.toggle('met', met);
+      document.getElementById('goalLabel').textContent = met
+        ? `🎉 ممتاز! حققت هدف اليوم (${doneA}/${goal} أعمال)`
+        : `هدف اليوم: ${doneA} / ${goal} أعمال`;
+      document.getElementById('goalMeta').textContent = met
+        ? `أطول سلسلة: ${streak.best} يوم`
+        : `اضغط لتعديل الهدف والسجل`;
+      document.getElementById('goalFill').style.width = `${goalPct}%`;
+      document.getElementById('goalFill').style.background = met ? '#16a34a' : 'var(--primary)';
+    }
+
+    function renderCombo() {
+      const doneSet = new Set(state.completedToday);
+      const remaining = ACTIONS.filter(a => !doneSet.has(a.id)).sort((a, b) => b.doors.length - a.doors.length);
+      const card = document.getElementById('comboCard');
+      if (remaining.length === 0) {
+        card.innerHTML = `<div><span class="combo-badge">إنجاز كامل</span><div class="combo-title">ما شاء الله! أنجزت جميع الأعمال المسجلة اليوم</div></div>`;
+        return;
+      }
+      const best = remaining[0];
+      const names = best.doors.map(d => getDoorById(d)?.name).filter(Boolean).join(' • ');
+      card.innerHTML = `
+        <div>
+          <span class="combo-badge">🔥 أقوى عمل اليوم (${best.doors.length} أبواب دفعة واحدة)</span>
+          <div class="combo-title">${best.title}</div>
+          <div class="combo-doors">${names}</div>
+        </div>
+        <button class="btn-primary" onclick="toggleAction('${best.id}')">تم الإنجاز ✅</button>
+      `;
+    }
+
+    function renderActions() {
+      const doneSet = new Set(state.completedToday);
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const cat = document.getElementById('categoryFilter').value;
+      const sorted = [...ACTIONS].sort((a, b) => b.doors.length - a.doors.length);
+      const filtered = sorted.filter(a => {
+        const doorObjs = a.doors.map(id => getDoorById(id)).filter(Boolean);
+        const matchesCat = cat === 'all' || doorObjs.some(d => d.cat === cat);
+        const matchesQ = !q || a.title.toLowerCase().includes(q) || doorObjs.some(d => d.name.toLowerCase().includes(q));
+        return matchesCat && matchesQ;
+      });
+      const list = document.getElementById('actionsList');
+      list.innerHTML = filtered.map(a => {
+        const done = doneSet.has(a.id);
+        const tags = a.doors.map(id => `<span class="tag">${getDoorById(id)?.name || ''}</span>`).join('');
+        return `
+          <div class="action-item ${done ? 'completed' : ''}" onclick="toggleAction('${a.id}')">
+            <div class="checkbox">${done ? '✓' : ''}</div>
+            <div class="action-content">
+              <div class="action-title">${a.title}</div>
+              <div class="tags">${tags}</div>
+            </div>
+            <div class="combo-pill">${a.doors.length} أبواب</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDoors() {
+      const doneSet = new Set(state.completedToday);
+      const cats = ['أبواب الجنة والدرجات', 'النجاة والأمان', 'الأجور والمضاعفات', 'القرب والبركة'];
+      const container = document.getElementById('tab-doors');
+      container.innerHTML = cats.map(cat => {
+        const doorsInCat = DOORS.filter(d => d.cat === cat);
+        const cards = doorsInCat.map(d => {
+          const linked = ACTIONS.filter(a => a.doors.includes(d.id));
+          const done = linked.filter(a => doneSet.has(a.id)).length;
+          const pct = linked.length ? Math.round((done / linked.length) * 100) : 0;
+          const isComplete = linked.length > 0 && done === linked.length;
+          return `
+            <div class="door-card ${isComplete ? 'complete' : ''}" onclick="openDoorModal('${d.id}')">
+              <div class="door-header">
+                <div class="door-name">${isComplete ? '🌟 ' : ''}${d.name}</div>
+                <div class="door-count">${done}/${linked.length}</div>
+              </div>
+              <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+            </div>
+          `;
+        }).join('');
+        return `<div class="category-section"><div class="category-title">${cat}</div><div class="doors-grid">${cards}</div></div>`;
+      }).join('');
+    }
+
+    function renderHistory() {
+      const stats = computeStreakStats();
+      const todayKey = state.todayKey;
+      const goal = state.dailyGoal || 5;
+
+      // Build 30-day heatmap (from 29 days ago to today)
+      const cells = [];
+      for (let i = 29; i >= 0; i--) {
+        const key = addDays(todayKey, -i);
+        const count = state.history[key]?.actions?.length || 0;
+        let lv = '';
+        if (count > 0) {
+          const ratio = count / goal;
+          if (ratio >= 1.5) lv = 'lv4';
+          else if (ratio >= 1) lv = 'lv3';
+          else if (ratio >= 0.5) lv = 'lv2';
+          else lv = 'lv1';
+        }
+        const dayNum = Number(key.split('-')[2]);
+        const isToday = key === todayKey ? 'today' : '';
+        cells.push(
+          `<div class="heat-cell ${lv} ${isToday}" title="${formatArabicDate(key)}: ${count} أعمال" onclick="toggleHistoryDay('${key}')">
+            <span>${dayNum}</span>
+          </div>`
+        );
+      }
+
+      const goalChoices = [3, 5, 7, 10, 15];
+      const goalChips = goalChoices.map(n =>
+        `<button class="chip-btn ${goal === n ? 'active' : ''}" onclick="setDailyGoal(${n})">${n}</button>`
+      ).join('');
+
+      const historyKeys = Object.keys(state.history)
+        .filter(k => state.history[k]?.actions?.length > 0)
+        .sort((a, b) => b.localeCompare(a));
+
+      const historyHtml = historyKeys.length === 0
+        ? `<p style="color:var(--muted); font-size:0.92rem;">لم تسجّل أي أعمال بعد. كل يوم تنجز فيه عملاً يُحفظ هنا تلقائياً!</p>`
+        : historyKeys.map(key => {
+            const entry = state.history[key];
+            const isToday = key === todayKey;
+            const isOpen = expandedHistoryDay === key;
+            const doorsCount = entry.doors ?? countUniqueDoors(entry.actions);
+            const detailHtml = isOpen
+              ? `<div class="history-details">${entry.actions.map(id => `<span class="tag">✓ ${getActionById(id)?.title || id}</span>`).join('')}</div>`
+              : '';
+            return `
+              <div class="history-day" onclick="toggleHistoryDay('${key}')">
+                <div class="history-head">
+                  <div class="history-date">${formatArabicDate(key)}</div>
+                  <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                    ${isToday ? '<span class="history-badge today">اليوم</span>' : ''}
+                    <span class="history-badge">${entry.actions.length} أعمال</span>
+                    <span class="history-badge" style="background:#fef3c7; color:#92400e;">${doorsCount} باب</span>
+                  </div>
+                </div>
+                ${detailHtml}
+              </div>
+            `;
+          }).join('');
+
+      document.getElementById('tab-history').innerHTML = `
+        <div class="summary-grid">
+          <div class="stat-card">
+            <div class="stat-value streak">🔥 ${stats.current}</div>
+            <div class="stat-label">السلسلة الحالية (أيام)</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value">🏆 ${stats.best}</div>
+            <div class="stat-label">أطول سلسلة (أيام)</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value">${stats.activeDays}</div>
+            <div class="stat-label">الأيام النشطة</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value">${stats.totalDeeds}</div>
+            <div class="stat-label">إجمالي الأعمال المسجلة</div>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-title">
+            <span>خريطة الالتزام (آخر 30 يوماً)</span>
+            <span style="font-size:0.8rem; color:var(--muted); font-weight:600;">اضغط على أي يوم لعرض أعماله</span>
+          </div>
+          <div class="heatmap-grid">${cells.join('')}</div>
+          <div class="heat-legend">
+            <span>أقل</span>
+            <span class="legend-dot" style="background:#e2e8f0"></span>
+            <span class="legend-dot" style="background:#ccfbf1"></span>
+            <span class="legend-dot" style="background:#5eead4"></span>
+            <span class="legend-dot" style="background:#14b8a6"></span>
+            <span class="legend-dot" style="background:#0f766e"></span>
+            <span>أكثر</span>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-title">إعدادات اليوم والتصفير التلقائي</div>
+          <div class="settings-row">
+            <div>
+              <strong>الهدف اليومي</strong>
+              <div class="settings-desc">عدد الأعمال المستهدفة يومياً لحساب التقدم وخريطة الالتزام</div>
+            </div>
+            <div class="goal-chips">${goalChips}</div>
+          </div>
+          <div class="settings-row">
+            <div>
+              <strong>التصفير اليومي التلقائي</strong>
+              <div class="settings-desc">يؤرشف أعمال الأمس في السجل ويبدأ قائمة جديدة مع بداية كل يوم تلقائياً</div>
+            </div>
+            <button class="toggle-btn ${state.autoReset ? 'on' : ''}" onclick="toggleAutoReset()">
+              ${state.autoReset ? 'مفعّل ✓' : 'متوقف'}
+            </button>
+          </div>
+          <div class="settings-row">
+            <div>
+              <strong>تصفير أعمال اليوم</strong>
+              <div class="settings-desc">يُفرغ قائمة اليوم فقط — الأيام السابقة في السجل تبقى محفوظة دائماً</div>
+            </div>
+            <button class="btn-danger" onclick="resetTodayProgress()">تصفير اليوم</button>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-title">سجل الأيام المحفوظ (${historyKeys.length})</div>
+          <div class="history-list">${historyHtml}</div>
+        </div>
+      `;
+    }
+
+    function toggleHistoryDay(key) {
+      expandedHistoryDay = expandedHistoryDay === key ? null : key;
+      renderHistory();
+    }
+
+    function setDailyGoal(n) {
+      state.dailyGoal = n;
+      state.settingsUpdatedAt = Date.now();
+      state.updatedAt = Date.now();
+      saveState(true);
+      renderAll();
+      showToast(`تم تحديد الهدف اليومي: ${n} أعمال.`);
+    }
+
+    function toggleAutoReset() {
+      state.autoReset = !state.autoReset;
+      state.settingsUpdatedAt = Date.now();
+      state.updatedAt = Date.now();
+      saveState(true);
+      renderHistory();
+      showToast(state.autoReset ? 'تم تفعيل التصفير اليومي التلقائي.' : 'تم إيقاف التصفير اليومي التلقائي.');
+    }
+
+    function renderWarnings() {
+      document.getElementById('tab-warnings').innerHTML = WARNINGS.map(w => `
+        <div class="warning-card">
+          <h3>${w.title}</h3>
+          <ul>${w.items.map(i => `<li>${i}</li>`).join('')}</ul>
+        </div>
+      `).join('');
+    }
+
+    function openDoorModal(doorId) {
+      const doneSet = new Set(state.completedToday);
+      const d = getDoorById(doorId);
+      const linked = ACTIONS.filter(a => a.doors.includes(doorId));
+      document.getElementById('modalTitle').textContent = d.name;
+      document.getElementById('modalBody').innerHTML = linked.map(a => {
+        const done = doneSet.has(a.id);
+        return `
+          <div class="action-item ${done ? 'completed' : ''}" onclick="toggleAction('${a.id}', '${doorId}')">
+            <div class="checkbox">${done ? '✓' : ''}</div>
+            <div class="action-content"><div class="action-title">${a.title}</div></div>
+          </div>
+        `;
+      }).join('') || '<p style="color:#64748b">لا توجد أعمال مرتبطة حالياً.</p>';
+      document.getElementById('doorModal').classList.add('open');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    function switchTab(tab, btn) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      ['actions', 'doors', 'history', 'warnings'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      if (tab === 'history') renderHistory();
+    }
+
+    function switchTabByName(tab) {
+      const btn = document.querySelector(`.tab-btn[data-tab="${tab}"]`);
+      if (btn) switchTab(tab, btn);
+    }
+
+    // ---- Backup & Reset ----
+    function exportProgress() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `abwab-khair-backup-${state.todayKey}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('تم تحميل نسخة احتياطية كاملة (اليوم + السجل + السلسلة).');
+    }
+
+    function importProgress(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (Array.isArray(data)) {
+            // Backward-compatible v1 import
+            const clean = [...new Set(data.filter(id => VALID_ACTION_IDS.has(id)))];
+            const now = Date.now();
+            state.completedToday = clean;
+            state.todayToggles = {};
+            clean.forEach(id => { state.todayToggles[id] = { done: true, ts: now }; });
+            state.updatedAt = now;
+            saveState(true);
+            renderAll();
+            showToast('تم استيراد النسخة القديمة بنجاح!');
+          } else if (data && typeof data === 'object' && (data.version === 2 || data.history || data.completedToday)) {
+            state = mergeStates(state, data);
+            state.updatedAt = Date.now();
+            saveState(true);
+            renderAll();
+            showToast('تم استيراد النسخة الكاملة ودمج السجل بنجاح!');
+          } else {
+            showToast('الملف غير صالح.');
+          }
+        } catch {
+          showToast('الملف غير صالح.');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function resetTodayProgress() {
+      if (confirm('هل أنت متأكد من تصفير أعمال اليوم فقط؟ (الأيام السابقة في السجل ستبقى محفوظة)')) {
+        const now = Date.now();
+        state.completedToday.forEach(id => { state.todayToggles[id] = { done: false, ts: now }; });
+        state.completedToday = [];
+        state.updatedAt = now;
+        saveState(true);
+        renderAll();
+        closeModal('syncModal');
+        showToast('تم تصفير أعمال اليوم.');
+      }
+    }
+
+    function renderAll() {
+      renderStats();
+      renderCombo();
+      renderActions();
+      renderDoors();
+      if (!document.getElementById('tab-history').classList.contains('hidden')) {
+        renderHistory();
+      }
+      updateStatusBadges();
+    }
+
+    // ---- Lifecycle & Midnight Watcher ----
+    window.addEventListener('online', () => {
+      updateStatusBadges();
+      if (loadSyncConfig().enabled) syncNow(false);
+    });
+    window.addEventListener('offline', updateStatusBadges);
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        if (checkAutoReset(true)) renderAll();
+        if (loadSyncConfig().enabled && navigator.onLine) syncNow(false);
+      }
+    });
+
+    setInterval(() => {
+      if (checkAutoReset(true)) renderAll();
+    }, 60 * 1000);
+
+    // Initialize
+    checkAutoReset(true);
+    saveState(false);
+    renderWarnings();
+    renderAll();
+
+    if (loadSyncConfig().enabled && navigator.onLine) {
+      syncNow(false);
+    }
+
+    // Register Service Worker & notify when a newer version is installed
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./service-worker.js').then((reg) => {
+          reg.addEventListener('updatefound', () => {
+            const newWorker = reg.installing;
+            if (!newWorker) return;
+            newWorker.addEventListener('statechange', () => {
+              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                showToast('✨ تم تحديث التطبيق لنسخة جديدة — أعد فتحه لتطبيق التحديث!');
+              }
+            });
+          });
+        }).catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
